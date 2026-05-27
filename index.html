@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blockout</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #050505;
+      --ink: #f4f1df;
+      --muted: #aaa17d;
+      --amber: #f0c65a;
+      --cyan: #50d2df;
+      --red: #e24f42;
+      --green: #54c46e;
+      --blue: #5577de;
+      --panel: #101010;
+      --line: #4b4634;
+    }
+
+    * { box-sizing: border-box; }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Courier New", ui-monospace, monospace;
+      letter-spacing: 0;
+      overflow: hidden;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+    }
+
+    .cabinet {
+      width: min(1180px, 100vw);
+      height: min(760px, 100vh);
+      display: grid;
+      grid-template-columns: 112px minmax(360px, 1fr) 284px;
+      gap: 18px;
+      padding: 18px;
+      background: #080806;
+    }
+
+    .layer-panel,
+    .info,
+    .pit-wrap {
+      border: 2px solid var(--line);
+      background: var(--panel);
+    }
+
+    .layer-panel {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 10px;
+      padding: 12px 10px;
+      min-width: 0;
+    }
+
+    .label {
+      color: var(--amber);
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    #layers {
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 3px;
+      min-height: 0;
+    }
+
+    .layer {
+      position: relative;
+      flex: 1 1 0;
+      min-height: 8px;
+      border: 1px solid #272416;
+      background: #0b0b0b;
+      overflow: hidden;
+    }
+
+    .layer::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: var(--fill, 0%);
+      background: #155d1f;
+    }
+
+    .layer.filled {
+      background: var(--cyan);
+      box-shadow: inset 0 0 0 1px #14373b;
+    }
+
+    .layer.near {
+      background: var(--amber);
+      box-shadow: inset 0 0 0 1px #493914;
+    }
+
+    .layer.active {
+      border-color: #fff;
+      box-shadow: inset 0 0 0 1px #fff;
+    }
+
+    .layer.active::after {
+      content: "";
+      position: absolute;
+      inset: 2px;
+      border: 1px solid #fff;
+    }
+
+    .pit-wrap {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-width: 0;
+      min-height: 0;
+      padding: 22px;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    .info {
+      display: grid;
+      align-content: start;
+      gap: 14px;
+      padding: 16px;
+      min-width: 0;
+    }
+
+    h1 {
+      margin: 0;
+      color: var(--amber);
+      font-size: 34px;
+      line-height: 1;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .readout {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+      border: 1px solid #2e2a1a;
+      background: #090909;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 15px;
+      line-height: 1.1;
+    }
+
+    .row span:last-child {
+      color: var(--cyan);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .menu {
+      display: grid;
+      gap: 8px;
+    }
+
+    button,
+    select {
+      width: 100%;
+      min-height: 34px;
+      border: 1px solid #5f5636;
+      border-radius: 0;
+      background: #080808;
+      color: var(--ink);
+      font: inherit;
+      font-size: 14px;
+    }
+
+    button {
+      cursor: pointer;
+      color: var(--amber);
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    button:hover,
+    select:hover {
+      border-color: var(--amber);
+    }
+
+    .controls {
+      display: grid;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.15;
+    }
+
+    .controls b {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .status {
+      min-height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #2e2a1a;
+      color: var(--green);
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .status.bad { color: var(--red); }
+
+    @media (max-width: 860px) {
+      body { overflow: auto; }
+      .cabinet {
+        height: auto;
+        min-height: 100svh;
+        grid-template-columns: 74px minmax(260px, 1fr);
+        grid-template-rows: minmax(380px, 62svh) auto;
+      }
+      .pit-wrap { grid-column: 2; grid-row: 1; }
+      .layer-panel { grid-column: 1; grid-row: 1; }
+      .info { grid-column: 1 / -1; grid-row: 2; }
+    }
+  </style>
+</head>
+<body>
+  <main class="cabinet">
+    <aside class="layer-panel" aria-label="Layer bar">
+      <div class="label">Layer</div>
+      <div id="layers"></div>
+    </aside>
+
+    <section class="pit-wrap" aria-label="Pit">
+      <canvas id="pit"></canvas>
+    </section>
+
+    <aside class="info">
+      <h1>Blockout</h1>
+      <section class="readout" aria-label="Game information">
+        <div class="row"><span>Score</span><span id="score">0</span></div>
+        <div class="row"><span>Cubes</span><span id="cubes">0</span></div>
+        <div class="row"><span>Level</span><span id="level">0</span></div>
+        <div class="row"><span>Pit</span><span id="pitSize">5x5x12</span></div>
+        <div class="row"><span>Blockset</span><span id="setName">Flat</span></div>
+      </section>
+
+      <section class="menu" aria-label="Setup">
+        <select id="preset" aria-label="Preset">
+          <option value="flat">Flat Fun: 5x5x12 Flat</option>
+          <option value="mania">3-D Mania: 3x3x10 Basic</option>
+          <option value="control">Out of Control: 5x5x12 Extended</option>
+        </select>
+        <button id="start" type="button">Start Game</button>
+        <button id="practice" type="button">Practice Mode</button>
+        <button id="pause" type="button">Pause</button>
+      </section>
+
+      <section class="controls" aria-label="Controls">
+        <div><b>Num 1-9</b> move around pit, including diagonals</div>
+        <div><b>Arrows</b> also move on the pit floor</div>
+        <div><b>Q W E</b> rotate counter-clockwise around X Y Z</div>
+        <div><b>A S D</b> rotate clockwise around X Y Z</div>
+        <div><b>Space</b> drops the block into the shaft</div>
+        <div><b>P</b> pauses, <b>Enter</b> restarts after game over</div>
+      </section>
+      <div id="status" class="status">Ready</div>
+    </aside>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.getElementById("pit");
+      const ctx = canvas.getContext("2d");
+      const layersEl = document.getElementById("layers");
+      const scoreEl = document.getElementById("score");
+      const cubesEl = document.getElementById("cubes");
+      const levelEl = document.getElementById("level");
+      const pitSizeEl = document.getElementById("pitSize");
+      const setNameEl = document.getElementById("setName");
+      const presetEl = document.getElementById("preset");
+      const statusEl = document.getElementById("status");
+      const startBtn = document.getElementById("start");
+      const practiceBtn = document.getElementById("practice");
+      const pauseBtn = document.getElementById("pause");
+
+      const COLORS = ["#50d2df", "#f0c65a", "#e24f42", "#54c46e", "#5577de", "#d86fce", "#ef8d38"];
+      const SETS = {
+        flat: [
+          [[0, 0, 0]],
+          [[0, 0, 0], [1, 0, 0]],
+          [[0, 0, 0], [1, 0, 0], [2, 0, 0]],
+          [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+          [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]],
+          [[0, 0, 0], [-1, 0, 0], [1, 0, 0], [0, 1, 0]],
+          [[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 1, 0]],
+          [[0, 0, 0], [1, 0, 0], [1, 1, 0], [2, 1, 0]]
+        ],
+        basic: [
+          [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+          [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]],
+          [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]],
+          [[0, 0, 0], [1, 0, 0], [2, 0, 0], [1, 0, 1]],
+          [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 1, 1]],
+          [[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 1, 1]],
+          [[0, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1]]
+        ],
+        extended: []
+      };
+
+      SETS.extended = SETS.flat.concat(SETS.basic, [
+        [[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0], [1, 1, 0]],
+        [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1]],
+        [[0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 1, 1]],
+        [[0, 0, 0], [0, 1, 0], [0, 2, 0], [0, 1, 1], [1, 1, 1]],
+        [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 1]]
+      ]);
+
+      const PRESETS = {
+        flat: { length: 5, width: 5, depth: 12, set: "flat", level: 0 },
+        mania: { length: 3, width: 3, depth: 10, set: "basic", level: 0 },
+        control: { length: 5, width: 5, depth: 12, set: "extended", level: 0 }
+      };
+
+      let cfg;
+      let board;
+      let active;
+      let score;
+      let cubes;
+      let level;
+      let dropMs;
+      let fall;
+      let last;
+      let paused;
+      let practice;
+      let gameOver;
+
+      function makeBoard() {
+        return Array.from({ length: cfg.depth }, () =>
+          Array.from({ length: cfg.width }, () => Array(cfg.length).fill(null))
+        );
+      }
+
+      function normalize(blocks) {
+        const minX = Math.min(...blocks.map((b) => b.x));
+        const minY = Math.min(...blocks.map((b) => b.y));
+        const minZ = Math.min(...blocks.map((b) => b.z));
+        return blocks.map((b) => ({ x: b.x - minX, y: b.y - minY, z: b.z - minZ }));
+      }
+
+      function randomPiece() {
+        const shapes = SETS[cfg.set].filter((shape) => {
+          const blocks = normalize(shape.map(([x, y, z]) => ({ x, y, z })));
+          return Math.max(...blocks.map((b) => b.x)) < cfg.length &&
+            Math.max(...blocks.map((b) => b.y)) < cfg.width &&
+            Math.max(...blocks.map((b) => b.z)) < cfg.depth;
+        });
+        const id = Math.floor(Math.random() * shapes.length);
+        const blocks = normalize(shapes[id].map(([x, y, z]) => ({ x, y, z })));
+        const maxX = Math.max(...blocks.map((b) => b.x));
+        const maxY = Math.max(...blocks.map((b) => b.y));
+        const maxZ = Math.max(...blocks.map((b) => b.z));
+        return {
+          id,
+          color: COLORS[id % COLORS.length],
+          blocks,
+          pos: {
+            x: Math.floor((cfg.length - maxX - 1) / 2),
+            y: Math.floor((cfg.width - maxY - 1) / 2),
+            z: cfg.depth - maxZ - 1
+          }
+        };
+      }
+
+      function clone(piece) {
+        return {
+          id: piece.id,
+          color: piece.color,
+          blocks: piece.blocks.map((b) => ({ ...b })),
+          pos: { ...piece.pos }
+        };
+      }
+
+      function world(piece = active) {
+        return piece.blocks.map((b) => ({
+          x: b.x + piece.pos.x,
+          y: b.y + piece.pos.y,
+          z: b.z + piece.pos.z,
+          color: piece.color
+        }));
+      }
+
+      function valid(piece) {
+        return world(piece).every((b) =>
+          b.x >= 0 && b.x < cfg.length &&
+          b.y >= 0 && b.y < cfg.width &&
+          b.z >= 0 && b.z < cfg.depth &&
+          !board[b.z][b.y][b.x]
+        );
+      }
+
+      function move(dx, dy, dz) {
+        if (paused || gameOver) return false;
+        const test = clone(active);
+        test.pos.x += dx;
+        test.pos.y += dy;
+        test.pos.z += dz;
+        if (!valid(test)) return false;
+        active = test;
+        return true;
+      }
+
+      function rotate(axis, dir) {
+        if (paused || gameOver) return;
+        const test = clone(active);
+        test.blocks = test.blocks.map((b) => {
+          if (axis === "x") return { x: b.x, y: -dir * b.z, z: dir * b.y };
+          if (axis === "y") return { x: dir * b.z, y: b.y, z: -dir * b.x };
+          return { x: -dir * b.y, y: dir * b.x, z: b.z };
+        });
+        test.blocks = normalize(test.blocks);
+
+        for (const [dx, dy, dz] of [[0, 0, 0], [-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1]]) {
+          const kicked = clone(test);
+          kicked.pos.x += dx;
+          kicked.pos.y += dy;
+          kicked.pos.z += dz;
+          if (valid(kicked)) {
+            active = kicked;
+            return;
+          }
+        }
+      }
+
+      function spawn() {
+        active = randomPiece();
+        if (!valid(active)) {
+          gameOver = true;
+          status("Game Over", true);
+        }
+      }
+
+      function settle() {
+        let added = 0;
+        for (const b of world()) {
+          board[b.z][b.y][b.x] = active.color;
+          added += 1;
+        }
+        cubes += added;
+        const cleared = clearLayers();
+        score += added * (level + 1) * (cfg.set === "extended" ? 5 : cfg.set === "basic" ? 3 : 2);
+        if (cleared > 0) score += cleared * cleared * cfg.length * cfg.width * 25 * (level + 1);
+        if (board.every((layer) => layer.every((row) => row.every((cell) => !cell)))) score += 5000 * (level + 1);
+        level = Math.min(10, cfg.level + Math.floor(cubes / (cfg.length * cfg.width * 4)));
+        dropMs = Math.max(90, 900 - level * 70);
+        spawn();
+        updateHud();
+      }
+
+      function clearLayers() {
+        let count = 0;
+        for (let z = 0; z < cfg.depth; z += 1) {
+          if (board[z].every((row) => row.every(Boolean))) {
+            board.splice(z, 1);
+            board.push(Array.from({ length: cfg.width }, () => Array(cfg.length).fill(null)));
+            z -= 1;
+            count += 1;
+          }
+        }
+        return count;
+      }
+
+      function hardDrop() {
+        if (paused || gameOver) return;
+        const from = active.pos.z;
+        while (move(0, 0, -1)) {}
+        score += Math.max(0, from - active.pos.z) * (level + 1) * 3;
+        settle();
+      }
+
+      function tick(delta) {
+        if (paused || gameOver || practice) return;
+        fall += delta;
+        if (fall >= dropMs) {
+          fall = 0;
+          if (!move(0, 0, -1)) settle();
+        }
+      }
+
+      function resize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.max(1, window.devicePixelRatio || 1);
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function draw() {
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = "#050505";
+        ctx.fillRect(0, 0, w, h);
+        drawLayers();
+
+        const view = makeView(w, h);
+        drawPit(view);
+
+        const blocks = [];
+        for (let z = 0; z < cfg.depth; z += 1) {
+          for (let y = 0; y < cfg.width; y += 1) {
+            for (let x = 0; x < cfg.length; x += 1) {
+              if (board[z][y][x]) blocks.push({ x, y, z, color: board[z][y][x], active: false });
+            }
+          }
+        }
+        if (active && !gameOver) {
+          for (const b of world()) blocks.push({ ...b, active: true });
+        }
+
+        blocks.sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
+        for (const block of blocks) drawCube(view, block);
+      }
+
+      function makeView(w, h) {
+        const pad = Math.max(16, Math.min(w, h) * 0.045);
+        const near = {
+          left: pad,
+          top: pad,
+          right: w - pad,
+          bottom: h - pad
+        };
+        const farScale = 0.22;
+        const cx = w / 2;
+        const cy = h / 2;
+        const farW = (near.right - near.left) * farScale;
+        const farH = (near.bottom - near.top) * farScale;
+        return {
+          near,
+          far: {
+            left: cx - farW / 2,
+            top: cy - farH / 2,
+            right: cx + farW / 2,
+            bottom: cy + farH / 2
+          }
+        };
+      }
+
+      function rectAt(view, z) {
+        const t = Math.max(0, Math.min(1, z / cfg.depth));
+        const ease = t * t * (3 - 2 * t);
+        return {
+          left: lerp(view.far.left, view.near.left, ease),
+          top: lerp(view.far.top, view.near.top, ease),
+          right: lerp(view.far.right, view.near.right, ease),
+          bottom: lerp(view.far.bottom, view.near.bottom, ease)
+        };
+      }
+
+      function pointAt(view, x, y, z) {
+        const r = rectAt(view, z);
+        return {
+          x: lerp(r.left, r.right, x / cfg.length),
+          y: lerp(r.top, r.bottom, y / cfg.width)
+        };
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function drawPit(view) {
+        ctx.save();
+        ctx.strokeStyle = "#00a025";
+        ctx.lineWidth = 1;
+
+        for (let z = 0; z <= cfg.depth; z += 1) {
+          const r = rectAt(view, z);
+          ctx.beginPath();
+          ctx.rect(r.left, r.top, r.right - r.left, r.bottom - r.top);
+          ctx.stroke();
+        }
+
+        for (let x = 0; x <= cfg.length; x += 1) {
+          const a = pointAt(view, x, 0, 0);
+          const b = pointAt(view, x, 0, cfg.depth);
+          const c = pointAt(view, x, cfg.width, 0);
+          const d = pointAt(view, x, cfg.width, cfg.depth);
+          line(a, b);
+          line(c, d);
+        }
+
+        for (let y = 0; y <= cfg.width; y += 1) {
+          const a = pointAt(view, 0, y, 0);
+          const b = pointAt(view, 0, y, cfg.depth);
+          const c = pointAt(view, cfg.length, y, 0);
+          const d = pointAt(view, cfg.length, y, cfg.depth);
+          line(a, b);
+          line(c, d);
+        }
+
+        ctx.restore();
+      }
+
+      function line(a, b) {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+
+      function drawCube(view, block) {
+        const z0 = block.z;
+        const z1 = Math.min(cfg.depth, block.z + 1);
+        const p000 = pointAt(view, block.x, block.y, z0);
+        const p100 = pointAt(view, block.x + 1, block.y, z0);
+        const p010 = pointAt(view, block.x, block.y + 1, z0);
+        const p110 = pointAt(view, block.x + 1, block.y + 1, z0);
+        const p001 = pointAt(view, block.x, block.y, z1);
+        const p101 = pointAt(view, block.x + 1, block.y, z1);
+        const p011 = pointAt(view, block.x, block.y + 1, z1);
+        const p111 = pointAt(view, block.x + 1, block.y + 1, z1);
+
+        if (block.active) {
+          drawWireCube([p000, p100, p110, p010, p001, p101, p111, p011], "#ffffff", 1.4);
+          return;
+        }
+
+        drawFace([p001, p101, p111, p011], shade(block.color, 28));
+        drawFace([p000, p001, p011, p010], shade(block.color, -18));
+        drawFace([p100, p101, p111, p110], shade(block.color, -34));
+        drawFace([p010, p110, p111, p011], shade(block.color, -8));
+        drawFace([p000, p100, p101, p001], shade(block.color, 10));
+        drawWireCube([p000, p100, p110, p010, p001, p101, p111, p011], "#050505", 0.8);
+      }
+
+      function drawFace(points, fill) {
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i].x, points[i].y);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+
+      function drawWireCube(p, color, width) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        const edges = [
+          [0, 1], [1, 2], [2, 3], [3, 0],
+          [4, 5], [5, 6], [6, 7], [7, 4],
+          [0, 4], [1, 5], [2, 6], [3, 7]
+        ];
+        for (const [a, b] of edges) line(p[a], p[b]);
+        ctx.restore();
+      }
+
+      function shade(hex, amount) {
+        const n = parseInt(hex.slice(1), 16);
+        const r = Math.max(0, Math.min(255, ((n >> 16) & 255) + amount));
+        const g = Math.max(0, Math.min(255, ((n >> 8) & 255) + amount));
+        const b = Math.max(0, Math.min(255, (n & 255) + amount));
+        return `rgb(${r}, ${g}, ${b})`;
+      }
+
+      function drawLayers() {
+        layersEl.innerHTML = "";
+        const activeLayers = new Set(active && !gameOver ? world().map((b) => b.z) : []);
+        for (let z = 0; z < cfg.depth; z += 1) {
+          const settled = board[z].flat().filter(Boolean).length;
+          const activeCount = active && !gameOver ? world().filter((b) => b.z === z).length : 0;
+          const filled = Math.min(cfg.length * cfg.width, settled + activeCount);
+          const div = document.createElement("div");
+          div.className = "layer";
+          div.style.setProperty("--fill", `${filled / (cfg.length * cfg.width) * 100}%`);
+          if (filled === cfg.length * cfg.width) div.classList.add("filled");
+          else if (filled > cfg.length * cfg.width * 0.55) div.classList.add("near");
+          if (activeLayers.has(z)) div.classList.add("active");
+          div.title = `Layer ${z + 1}: ${settled}/${cfg.length * cfg.width}${activeCount ? ` + ${activeCount} falling` : ""}`;
+          layersEl.appendChild(div);
+        }
+      }
+
+      function status(text, bad = false) {
+        statusEl.textContent = text;
+        statusEl.classList.toggle("bad", bad);
+      }
+
+      function updateHud() {
+        scoreEl.textContent = String(score);
+        cubesEl.textContent = String(cubes);
+        levelEl.textContent = String(level);
+        pitSizeEl.textContent = `${cfg.length}x${cfg.width}x${cfg.depth}`;
+        setNameEl.textContent = cfg.set[0].toUpperCase() + cfg.set.slice(1);
+        pauseBtn.textContent = paused ? "Resume" : "Pause";
+        if (!gameOver) status(practice ? "Practice" : paused ? "Paused" : "Playing", paused);
+        drawLayers();
+      }
+
+      function start(mode = "game") {
+        cfg = { ...PRESETS[presetEl.value] };
+        board = makeBoard();
+        score = 0;
+        cubes = 0;
+        level = cfg.level;
+        dropMs = 900 - level * 70;
+        fall = 0;
+        last = performance.now();
+        paused = false;
+        practice = mode === "practice";
+        gameOver = false;
+        spawn();
+        updateHud();
+      }
+
+      function loop(time) {
+        const delta = Math.min(100, time - last);
+        last = time;
+        tick(delta);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      function handleMove(code) {
+        const moves = {
+          Numpad1: [-1, 1], Numpad2: [0, 1], Numpad3: [1, 1],
+          Numpad4: [-1, 0], Numpad6: [1, 0],
+          Numpad7: [-1, -1], Numpad8: [0, -1], Numpad9: [1, -1],
+          Digit1: [-1, 1], Digit2: [0, 1], Digit3: [1, 1],
+          Digit4: [-1, 0], Digit6: [1, 0],
+          Digit7: [-1, -1], Digit8: [0, -1], Digit9: [1, -1],
+          ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]
+        };
+        if (!moves[code]) return false;
+        move(moves[code][0], moves[code][1], 0);
+        return true;
+      }
+
+      document.addEventListener("keydown", (event) => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(event.code)) event.preventDefault();
+        if (gameOver && event.code === "Enter") {
+          start(practice ? "practice" : "game");
+          return;
+        }
+        if (handleMove(event.code)) return;
+        if (event.code === "KeyQ") rotate("x", -1);
+        else if (event.code === "KeyA") rotate("x", 1);
+        else if (event.code === "KeyW") rotate("y", -1);
+        else if (event.code === "KeyS") rotate("y", 1);
+        else if (event.code === "KeyE") rotate("z", -1);
+        else if (event.code === "KeyD") rotate("z", 1);
+        else if (event.code === "Space") hardDrop();
+        else if (event.code === "KeyP") {
+          if (!gameOver) {
+            paused = !paused;
+            updateHud();
+          }
+        }
+      });
+
+      startBtn.addEventListener("click", () => start("game"));
+      practiceBtn.addEventListener("click", () => start("practice"));
+      pauseBtn.addEventListener("click", () => {
+        if (!gameOver) {
+          paused = !paused;
+          updateHud();
+        }
+      });
+      presetEl.addEventListener("change", () => start(practice ? "practice" : "game"));
+      window.addEventListener("resize", resize);
+
+      resize();
+      start("game");
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
